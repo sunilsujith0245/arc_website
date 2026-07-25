@@ -959,7 +959,7 @@ src="https://www.facebook.com/tr?id=1423877216007186&ev=PageView&noscript=1"
   }
 
   if (consultForm) {
-    consultForm.addEventListener('submit', (e) => {
+    consultForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!consultForm.checkValidity()) {
         consultForm.reportValidity();
@@ -970,6 +970,30 @@ src="https://www.facebook.com/tr?id=1423877216007186&ev=PageView&noscript=1"
         alert('Please select a monthly ad budget range.');
         return;
       }
+      const eventId = window.crypto?.randomUUID?.() || `lead_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+
+      // The same event ID lets Meta count the browser and server events as one Lead.
+      if (typeof fbq === 'function') {
+        fbq('track', 'Lead', { content_name: m.service }, { eventID: eventId });
+      }
+
+      try {
+        await fetch('/.netlify/functions/meta-capi', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            event_id: eventId,
+            first_name: m.name,
+            phone: m.phone,
+            service: m.service,
+            event_source_url: window.location.href,
+          }),
+        });
+      } catch (error) {
+        // The visitor can still continue to WhatsApp if tracking is temporarily unavailable.
+        console.warn('Lead tracking could not be sent.', error);
+      }
+
       window.open(`https://wa.me/919025705093?text=${encodeURIComponent(m.text)}`, '_blank');
       consultForm.classList.add('consult-fade-out');
       setTimeout(() => {
